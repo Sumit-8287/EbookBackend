@@ -6,9 +6,10 @@ const ebookSchema = new mongoose.Schema(
     description: String,
     author: String,
     price: Number,
-    coverUrl: String,
-    pdfKey: String, // file path or S3 key
-    previewHtml: String,
+    coverUrl: String, // main cover photo (optional)
+    pdfKey: String, // PDF file path or S3 key
+    previewHtml: String, // optional preview text
+    previewImages: [String], // 👈 multiple image URLs (array of strings)
   },
   { timestamps: true }
 );

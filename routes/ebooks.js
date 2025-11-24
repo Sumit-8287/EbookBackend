@@ -41,40 +41,57 @@ function auth(req, res, next) {
   }
 }
 
-// 🧾 Admin create ebook
-router.post("/admin", auth, upload.single("pdfFile"), async (req, res) => {
-  try {
-    const { title, description, price, author, previewHtml } = req.body;
-    if (!req.file) {
-      return res.status(400).json({ error: "PDF file is required" });
+// 🧾 Admin create ebook (with multiple images)
+router.post(
+  "/admin",
+  auth,
+  upload.fields([
+    { name: "pdfFile", maxCount: 1 },
+    { name: "images", maxCount: 5 }, // up to 5 preview images
+  ]),
+  async (req, res) => {
+    try {
+      const { title, description, price, author, previewHtml } = req.body;
+
+      // Ensure PDF file exists
+      const pdfFile = req.files["pdfFile"]?.[0];
+      if (!pdfFile) {
+        return res.status(400).json({ error: "PDF file is required" });
+      }
+
+      // Get uploaded file paths
+      const pdfPath = pdfFile.path;
+      const imageFiles = req.files["images"] || [];
+      const imagePaths = imageFiles.map((img) => img.path);
+
+      // Save to DB
+      const ebook = await Ebook.create({
+        title,
+        description,
+        author,
+        price,
+        pdfKey: pdfPath, // file path for PDF
+        previewHtml,
+        previewImages: imagePaths, // multiple images stored as array
+        coverUrl: imagePaths[0] || "", // first image as cover (optional)
+      });
+
+      res.json({
+        message: "✅ Ebook uploaded successfully",
+        ebook,
+      });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "Ebook create failed" });
     }
-
-    const filePath = req.file.path;
-
-    const ebook = await Ebook.create({
-      title,
-      description,
-      author,
-      price,
-      pdfKey: filePath, // store file path in DB
-      previewHtml,
-    });
-
-    res.json({
-      message: "Ebook uploaded successfully",
-      ebook,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Ebook create failed" });
   }
-});
+);
 
 // 📚 Public - get all ebooks (title, desc, price, preview)
 router.get("/", async (req, res) => {
   try {
     const books = await Ebook.find().select(
-      "title description price previewHtml"
+      "title description price previewHtml coverUrl previewImages"
     );
     res.json(books);
   } catch (err) {
